@@ -18,7 +18,7 @@ All screenshots use demo data.
 
 - Displays 3 to 10 days from any Home Assistant weather entity with a daily forecast
 - Top-right overview badge summarizing the temperature range and wettest day
-- Two row styles: scaled temperature range bars (`bars`) or structured forecast columns (`columns`)
+- Two row styles: scaled temperature range bars (`bars`) or structured forecast columns (`table`)
 - Precipitation pills combining rain probability and expected accumulation
 - Wind speed column and optional column headers and range legend
 - Full visual editor with Auto-Detect Entities and demo preview in the card picker
@@ -54,8 +54,8 @@ type: module
 | `temperature_entity` | none | Optional live temperature sensor for current-day marker. |
 | `days` | `8` | Number of forecast days (`3` to `10`). |
 | `density` | `standard` | `compact`, `standard`, or `comfortable`. |
-| `row_style` | `bars` | `bars` or `columns`. |
-| `summary_style` | `overview` | `overview` or `range`. |
+| `row_style` | `bars` | `bars` or `table`. |
+| `summary_style` | `overview` | `overview` or `rain_total`. |
 
 Visibility toggles (all default to `true`): `show_condition`, `show_precip`, `show_range`, `show_wind`, `show_summary`, `show_column_headers`, `show_legend`.
 
