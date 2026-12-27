@@ -288,6 +288,7 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
     this._fetching = false;
     this._unsubscribe = null;
     this._subscribedFor = '';
+    this._forecastSettledFor = '';
     this._timer = null;
     this._lastSig = '';
   }
@@ -308,6 +309,7 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
       this._forecast = null;
       this._forecastFor = '';
       this._lastFetch = 0;
+      this._forecastSettledFor = '';
       this._teardownSubscription();
     }
     this._lastSig = '';
@@ -385,6 +387,7 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
             if (msg && Array.isArray(msg.forecast)) {
               this._forecast = msg.forecast;
               this._forecastFor = entityId;
+              this._forecastSettledFor = entityId;
               this._update();
             }
           },
@@ -448,6 +451,7 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
           this._forecastFor = entityId;
         }
         this._lastFetch = Date.now();
+        this._forecastSettledFor = entityId;
       }
     } catch (_) {
     } finally {
@@ -638,7 +642,7 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
       const st = this._state(c.weather_entity);
       const message = !st
         ? 'Weather entity not found.'
-        : (st.state === 'unavailable' ? 'Weather entity is unavailable.' : 'Loading daily forecast…');
+        : (st.state === 'unavailable' ? 'Weather entity is unavailable.' : (this._forecastSettledFor === c.weather_entity ? 'No daily forecast available' : 'Loading daily forecast…'));
       return '<div class="card-inner density-' + c.density + '">' + header + '<div class="empty">' + escapeHtml(message) + '</div></div>';
     }
 
