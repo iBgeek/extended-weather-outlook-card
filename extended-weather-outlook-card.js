@@ -140,6 +140,9 @@ function conditionIcon(condition, size) {
   if (c.includes('exceptional')) {
     return wrap(sun(18, 18, 7) + '<circle cx="18" cy="18" r="12.5" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="3 3"/>');
   }
+  if (!c || c === 'unknown' || c === 'unavailable') {
+    return wrap('<circle cx="18" cy="18" r="11" fill="none" stroke="#94a3b8" stroke-width="1.8"/><text x="18" y="23" text-anchor="middle" fill="#94a3b8" font-size="15" font-weight="800">?</text>');
+  }
   return wrap(sun(18, 18, 7));
 }
 
