@@ -460,6 +460,7 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
     } finally {
       this._fetching = false;
       this._update();
+      if (this._config.weather_entity && this._config.weather_entity !== entityId) this._ensureForecast();
     }
   }
 
