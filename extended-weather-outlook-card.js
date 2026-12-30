@@ -288,9 +288,15 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
     this._forecast = null;
     this._forecastFor = '';
     this._lastFetch = 0;
+    this._lastAttemptFor = '';
+    this._lastAttemptAt = 0;
     this._fetching = false;
     this._unsubscribe = null;
     this._subscribedFor = '';
+    this._subscribingFor = '';
+    this._subToken = 0;
+    this._subFailedFor = '';
+    this._subFailedAt = 0;
     this._forecastSettledFor = '';
     this._timer = null;
     this._lastSig = '';
@@ -312,6 +318,10 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
       this._forecast = null;
       this._forecastFor = '';
       this._lastFetch = 0;
+      this._lastAttemptFor = '';
+      this._lastAttemptAt = 0;
+      this._subFailedFor = '';
+      this._subFailedAt = 0;
       this._forecastSettledFor = '';
       this._teardownSubscription();
     }
@@ -365,53 +375,86 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
   }
 
   _teardownSubscription() {
-    if (this._unsubscribe) {
+    this._subToken += 1;
+    const unsub = this._unsubscribe;
+    this._unsubscribe = null;
+    this._subscribedFor = '';
+    this._subscribingFor = '';
+    if (typeof unsub === 'function') {
       try {
-        const result = this._unsubscribe();
+        const result = unsub();
         if (result && typeof result.catch === 'function') result.catch(() => {});
       } catch (_) {}
     }
-    this._unsubscribe = null;
-    this._subscribedFor = '';
   }
 
   _ensureForecast() {
-    if (this._isDemo() || !this._hass) return;
+    if (this._isDemo() || !this._hass || !this.isConnected) return;
     const entityId = this._config.weather_entity;
+    if (!entityId) return;
     const connection = this._hass.connection;
     if (connection && typeof connection.subscribeMessage === 'function') {
       if (this._subscribedFor === entityId && this._unsubscribe) return;
+      if (this._subscribingFor === entityId) return;
+      if (this._subFailedFor === entityId && Date.now() - this._subFailedAt < FORECAST_RETRY_MS) {
+        this._fetchForecast();
+        return;
+      }
       this._teardownSubscription();
-      this._subscribedFor = entityId;
+      const token = ++this._subToken;
+      this._subscribingFor = entityId;
       try {
         const pending = connection.subscribeMessage(
           (msg) => {
-            if (this._config.weather_entity !== entityId) return;
+            if (token !== this._subToken || this._config.weather_entity !== entityId) return;
             if (msg && Array.isArray(msg.forecast)) {
+              const now = Date.now();
               this._forecast = msg.forecast;
               this._forecastFor = entityId;
               this._forecastSettledFor = entityId;
+              this._lastFetch = now;
+              this._lastAttemptFor = entityId;
+              this._lastAttemptAt = now;
+              this._subFailedFor = '';
+              this._subFailedAt = 0;
               this._update();
             }
           },
           { type: 'weather/subscribe_forecast', forecast_type: 'daily', entity_id: entityId }
         );
         Promise.resolve(pending).then((unsub) => {
-          if (this._subscribedFor !== entityId) {
-            if (typeof unsub === 'function') unsub();
+          if (token !== this._subToken || !this.isConnected || this._config.weather_entity !== entityId) {
+            if (typeof unsub === 'function') {
+              try {
+                const res = unsub();
+                if (res && typeof res.catch === 'function') res.catch(() => {});
+              } catch (_) {}
+            }
             return;
           }
+          this._subscribingFor = '';
+          this._subscribedFor = entityId;
           this._unsubscribe = typeof unsub === 'function' ? unsub : null;
+          this._subFailedFor = '';
+          this._subFailedAt = 0;
         }).catch(() => {
-          if (this._subscribedFor === entityId) {
-            this._subscribedFor = '';
-            this._unsubscribe = null;
-          }
+          if (token !== this._subToken) return;
+          this._subscribingFor = '';
+          this._subscribedFor = '';
+          this._unsubscribe = null;
+          this._subFailedFor = entityId;
+          this._subFailedAt = Date.now();
           this._fetchForecast();
         });
       } catch (_) {
-        this._subscribedFor = '';
-        this._fetchForecast();
+        if (token === this._subToken) {
+          this._subscribingFor = '';
+          this._subscribedFor = '';
+          this._unsubscribe = null;
+          this._subFailedFor = entityId;
+          this._subFailedAt = Date.now();
+          this._fetchForecast();
+        }
       }
       return;
     }
@@ -421,11 +464,13 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
   async _fetchForecast() {
     const entityId = this._config.weather_entity;
     if (!entityId || !this._hass || this._fetching) return;
-    const age = Date.now() - this._lastFetch;
     const haveData = this._forecastFor === entityId && Array.isArray(this._forecast) && this._forecast.length > 0;
-    if (this._forecastFor === entityId && age < (haveData ? FORECAST_REFRESH_MS : FORECAST_RETRY_MS)) return;
+    const waitMs = haveData ? FORECAST_REFRESH_MS : FORECAST_RETRY_MS;
+    if (this._lastAttemptFor === entityId && Date.now() - this._lastAttemptAt < waitMs) return;
     const hass = this._hass;
     this._fetching = true;
+    this._lastAttemptFor = entityId;
+    this._lastAttemptAt = Date.now();
     try {
       let list = null;
       if (typeof hass.callWS === 'function') {
@@ -453,10 +498,19 @@ class ExtendedWeatherOutlookCard extends HTMLElement {
           this._forecast = list;
           this._forecastFor = entityId;
         }
-        this._lastFetch = Date.now();
+        const now = Date.now();
+        this._lastFetch = now;
+        this._lastAttemptFor = entityId;
+        this._lastAttemptAt = now;
         this._forecastSettledFor = entityId;
       }
     } catch (_) {
+      if (this._config.weather_entity === entityId) {
+        const now = Date.now();
+        this._lastFetch = now;
+        this._lastAttemptFor = entityId;
+        this._lastAttemptAt = now;
+      }
     } finally {
       this._fetching = false;
       this._update();
