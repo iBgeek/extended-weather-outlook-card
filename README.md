@@ -25,18 +25,16 @@ All screenshots use demo data.
 
 ## Installation
 
-### Marketplace
+### Marketplace (recommended)
 
-Once **Extended Weather Outlook Card** is available in the Marketplace, you can install it by searching for it:
+**Extended Weather Outlook Card** is available in the Home Assistant Marketplace:
 
 1. Open **Settings > Marketplace** (HACS).
 2. Search for **Extended Weather Outlook Card**.
 3. Open it and click **Download**.
 4. Reload your browser.
 
-Until then, use the custom repository steps below.
-
-### Manual: add as a custom repository
+### Manual: add as a custom repository (fallback)
 
 1. Open the Marketplace (**Settings > Marketplace**) or **HACS**.
 2. Open the top-right menu and choose **Custom repositories**.
